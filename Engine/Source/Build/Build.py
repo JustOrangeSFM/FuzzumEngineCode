@@ -77,18 +77,21 @@ def Build():
         print("[Build.py] [Build] CMake build failed!")
         return False
 
+def Usage():
+    print("[Build.py] [ParseArgs] Error: No arguments! Usage: Build.py platform=[Windows/Android] mode=[Debug/Release] projectDir=[...] [additional args]")
+    print("[Build.py] [ParseArgs] Example: BuildGameWin: Build.py platform=Windows mode=Release projectDir=D:/Game")
+    print("[Build.py] [ParseArgs] Example: BuildGameAndroid: Build.py platform=Android mode=Release projectDir=D:/Game")
+    print("[Build.py] [ParseArgs] Example: BuildEngineWin: Build.py platform=Windows mode=Release")
+    print("[Build.py] [ParseArgs] AdditionalArgs: " \
+    "bindir=[...] - binaries completed; " \
+    "outDir=[...] - tempdir cmake files; " \
+    "engineDir=[...] - eng dir; " \
+    "projectDir=[...] - game project dir")
+
 def ParseArgs():
     args = sys.argv[1:]
 
     if not args:
-        print("[Build.py] [ParseArgs] Error: No arguments! Usage: Build.py platform=[Windows/Android] mode=[Debug/Release] projectDir=[...] [additional args]")
-        print("[Build.py] [ParseArgs] Example: BuildGameWin: Build.py platform=Windows mode=Release projectDir=D:/Game")
-        print("[Build.py] [ParseArgs] Example: BuildGameAndroid: Build.py platform=Android mode=Release projectDir=D:/Game")
-        print("[Build.py] [ParseArgs] Example: BuildEngineWin: Build.py platform=Windows mode=Release")
-        print("[Build.py] [ParseArgs] Example: BuildEngineAndroid: Build.py platform=Android mode=Release")
-        print("[Build.py] [ParseArgs] Example: BuildEngineWin: Build.py platform=Windows mode=Release")
-        print("[Build.py] [ParseArgs] Example: BuildEngineAndroid: Build.py platform=Android mode=Release engineDir=D:/GameEngine")
-        print("[Build.py] [ParseArgs] AdditionalArgs: bindir=[...] - binaries completed; outDir=[...] - tempdir cmake files; engineDir=[...] - eng dir; projectDir=[...] - game project dir")
         return False
     
     for arg in args:
@@ -119,5 +122,8 @@ def ParseArgs():
 
 if __name__ == "__main__":
     print("[Build.py] [main] Starting BuildTool")
-    if not ParseArgs() or not Build():
+    if not ParseArgs():
+        Usage()
+        sys.exit(1)
+    if not Build():
         sys.exit(1)
