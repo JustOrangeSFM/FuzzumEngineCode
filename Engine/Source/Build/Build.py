@@ -59,21 +59,17 @@ def genPathes():
     binDir = norm_path(os.path.join(Config.binDir, subDir))
     return outDir, binDir
 
-def GenProjectDir():
-    isGame = bool(Config.projectGameDir)
-    projectDir = GetProjectDir(isGame)
-    return isGame, projectDir
-
 def BuildCMake():
     if not CheckCMake():
         return False
     
-    isGame, projectDir = GenProjectDir()
+    isGame = bool(Config.projectGameDir)
+    engineDir = norm_path(Config.engineDir)
     outDir, binDir = genPathes()
     
-    print(f"[Build.py] [BuildCMake] Building: root {projectDir}, outDir {outDir}, buildType {Config.mode}, isGame {isGame}")
+    print(f"[Build.py] [BuildCMake] Building: root {engineDir}, outDir {outDir}, buildType {Config.mode}, isGame {isGame}")
     
-    cmd = BaseArgsCMake(projectDir, outDir, binDir)
+    cmd = BaseArgsCMake(engineDir, outDir, binDir)
 
     if Config.platform == "Windows":
         cmd += BuildWinCMake()
@@ -84,9 +80,11 @@ def BuildCMake():
         cmd += androidFlags
     else:
         print("[Build.py] [BuildCMake] unknown platform")
+        return False
 
-   # if isGame:
-        #something
+    if isGame:
+        gameDir = norm_path(Config.projectGameDir)
+        cmd += f' -DGAME_PROJECT_DIR="{gameDir}" -DIS_MONOLITH=ON'
 
     if subprocess.call(f'{cmd} && cmake --build "{outDir}"', shell=True):
         return False
@@ -105,14 +103,13 @@ def Build():
         return False
 
 def Usage():
-    print("[Build.py] [ParseArgs] Error: No arguments! Usage: Build.py platform=[Windows/Android] mode=[Debug/Release] projectDir=[...] [additional args]")
+    print("[Build.py] [ParseArgs] Error: No arguments! Usage: Build.py platform=[Windows/Android] mode=[Debug/Release] [additional args]")
     print("[Build.py] [ParseArgs] Example: BuildGameWin: Build.py platform=Windows mode=Release projectDir=D:/Game")
     print("[Build.py] [ParseArgs] Example: BuildGameAndroid: Build.py platform=Android mode=Release projectDir=D:/Game")
-    print("[Build.py] [ParseArgs] Example: BuildEngineWin: Build.py platform=Windows mode=Release")
+    print("[Build.py] [ParseArgs] Example: BuildOnlyEngineWin: Build.py platform=Windows mode=Release")
     print("[Build.py] [ParseArgs] AdditionalArgs: " \
     "bindir=[...] - binaries completed; " \
     "outDir=[...] - tempdir cmake files; " \
-    "engineDir=[...] - eng dir; " \
     "projectDir=[...] - game project dir")
 
 def ParseArgs():
@@ -126,7 +123,6 @@ def ParseArgs():
         "projectdir": "projectGameDir",
         "bindir":     "binDir",
         "outdir":     "outDir",
-        "enginedir":  "engineDir"
     }
 
     for arg in args:

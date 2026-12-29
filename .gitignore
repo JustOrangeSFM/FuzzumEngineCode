@@ -68,3 +68,5 @@ Testing/
 .cache/
 
 !Engine/Source/Build/**
+
+build/
