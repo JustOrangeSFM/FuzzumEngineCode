@@ -55,8 +55,8 @@ def GetProjectDir(isGame):
 
 def genPathes():
     subDir = f"{Config.platform}-{Config.mode}"
-    outDir = norm_path(Config.outDir / subDir)
-    binDir = norm_path(Config.binDir / subDir)
+    outDir = norm_path(os.path.join(Config.outDir, subDir))
+    binDir = norm_path(os.path.join(Config.binDir, subDir))
     return outDir, binDir
 
 def GenProjectDir():
@@ -85,8 +85,8 @@ def BuildCMake():
     else:
         print("[Build.py] [BuildCMake] unknown platform")
 
-    if isGame:
-        cmd += f' -DGAME_PROJECT_DIR="{Config.projectGameDir}"'
+   # if isGame:
+        #something
 
     if subprocess.call(f'{cmd} && cmake --build "{outDir}"', shell=True):
         return False
@@ -120,10 +120,14 @@ def ParseArgs():
     if not args:
         return False
 
-    attrs = ["platform", "mode", "projectGameDir", "binDir", "outDir", "engineDir"]
-    args_map = {}
-    for attr in attrs:
-        args_map[attr.lower()] = attr
+    mapping = {
+        "platform":   "platform",
+        "mode":       "mode",
+        "projectdir": "projectGameDir",
+        "bindir":     "binDir",
+        "outdir":     "outDir",
+        "enginedir":  "engineDir"
+    }
 
     for arg in args:
         if "=" not in arg:
@@ -131,16 +135,15 @@ def ParseArgs():
             return False
 
         key, val = arg.split("=", 1)
-        attr = args_map.get(key.lower())
+        key = key.lower()
 
-        if not attr:
+        if key in mapping:
+            setattr(Config, mapping[key], val)
+        else:
             print(f"[Build.py] [ParseArgs] Unknown argument: {key}")
             return False
 
-        setattr(Config, attr, val)
-
     return True
-
 
 
 if __name__ == "__main__":
