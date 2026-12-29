@@ -1,6 +1,7 @@
 import subprocess
 import sys
 import os
+import shutil
 
 class Config:
     platform = "" # Windows/Android
@@ -16,7 +17,7 @@ class Config:
     androidMin = "android-24" #android-24
 
 def CheckCMake():
-    if subprocess.run("cmake --version", shell=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode != 0:
+    if not shutil.which("cmake"):
         print("[Build.py] [BuildCMake] [CheckCMake] CMake is not found! Please install CMake 3.14 and high to continue: https://cmake.org")
         return False
     return True
@@ -30,52 +31,64 @@ def BuildAndroidCMake():
         return ""
             
     print(f"[Build.py] [BuildCMake] [BuildAndroidCMake] Building for Android: arm64-v8a, {Config.androidMin}")
-           
-    return (
-        f' -G "MinGW Makefiles"'
-        f' -DCMAKE_MAKE_PROGRAM="{Config.clangBin}/mingw32-make.exe"'
-        f' -DCMAKE_TOOLCHAIN_FILE="{Config.ndkDir}/build/cmake/android.toolchain.cmake"'
-        f' -DANDROID_ABI=arm64-v8a'
-        f' -DANDROID_PLATFORM={Config.androidMin}'
-    )
+
+    tcmd = f' -G "MinGW Makefiles" -DCMAKE_MAKE_PROGRAM="{Config.clangBin}/mingw32-make.exe" -DCMAKE_TOOLCHAIN_FILE="{Config.ndkDir}/build/cmake/android.toolchain.cmake"'
+    tcmd += f' -DANDROID_ABI=arm64-v8a'
+    tcmd += f' -DANDROID_PLATFORM={Config.androidMin}'
+
+    return tcmd
 
 def BaseArgsCMake(cdir, outDir, binDir):
-    cmd = f'cmake -S "{cdir}" -B "{outDir}" '
-    cmd += f'-DCMAKE_BUILD_TYPE={Config.mode} '
+    cmd = f'cmake -S "{cdir}" -B "{outDir}" -DCMAKE_BUILD_TYPE={Config.mode} '
     cmd += f'-DCMAKE_RUNTIME_OUTPUT_DIRECTORY="{binDir}" '
     cmd += f'-DCMAKE_LIBRARY_OUTPUT_DIRECTORY="{binDir}" '
     cmd += f'-DCMAKE_ARCHIVE_OUTPUT_DIRECTORY="{binDir}"'
     return cmd
 
+def norm_path(path) -> str:
+    return str(path).rstrip("\\/").replace("\\", "/")
+
+def GetProjectDir(isGame):
+    cdir = Config.projectGameDir if isGame else Config.engineDir
+    cdir = norm_path(cdir)
+    return cdir
+
+def genPathes():
+    subDir = f"{Config.platform}-{Config.mode}"
+    outDir = norm_path(Config.outDir / subDir)
+    binDir = norm_path(Config.binDir / subDir)
+    return outDir, binDir
+
+def GenProjectDir():
+    isGame = bool(Config.projectGameDir)
+    projectDir = GetProjectDir(isGame)
+    return isGame, projectDir
 
 def BuildCMake():
     if not CheckCMake():
         return False
     
-    isGame = bool(Config.projectGameDir)
-    cdir = Config.projectGameDir if isGame else Config.engineDir
-    cdir = cdir.rstrip("\\/").replace("\\", "/")
-
-    subDir = f"{Config.platform}-{Config.mode}"
-    outDir = f"{Config.outDir.rstrip('\\/')}/{subDir}".replace("\\", "/")
-    binDir = f"{Config.binDir.rstrip('\\/')}/{subDir}".replace("\\", "/")
-
-    print(f"[Build.py] [BuildCMake] Building: root {cdir}, outDir {outDir}, buildType {Config.mode}, isGame {isGame}")
+    isGame, projectDir = GenProjectDir()
+    outDir, binDir = genPathes()
     
-    cmd = BaseArgsCMake(cdir, outDir, binDir)
+    print(f"[Build.py] [BuildCMake] Building: root {projectDir}, outDir {outDir}, buildType {Config.mode}, isGame {isGame}")
+    
+    cmd = BaseArgsCMake(projectDir, outDir, binDir)
 
     if Config.platform == "Windows":
         cmd += BuildWinCMake()
     elif Config.platform == "Android":
         androidFlags = BuildAndroidCMake()
-        if not androidFlags:
+        if androidFlags == "":
             return False
         cmd += androidFlags
+    else:
+        print("[Build.py] [BuildCMake] unknown platform")
 
     if isGame:
         cmd += f' -DGAME_PROJECT_DIR="{Config.projectGameDir}"'
 
-    if subprocess.run(f'{cmd} && cmake --build "{outDir}"', shell=True).returncode != 0:
+    if subprocess.call(f'{cmd} && cmake --build "{outDir}"', shell=True):
         return False
     
     print("[Build.py] [BuildCMake] CMake finished work...")
@@ -104,35 +117,31 @@ def Usage():
 
 def ParseArgs():
     args = sys.argv[1:]
-
     if not args:
         return False
-    
+
+    attrs = ["platform", "mode", "projectGameDir", "binDir", "outDir", "engineDir"]
+    args_map = {}
+    for attr in attrs:
+        args_map[attr.lower()] = attr
+
     for arg in args:
         if "=" not in arg:
             print(f"[Build.py] [ParseArgs] Invalid format: {arg} (expected key=value)")
             return False
 
         key, val = arg.split("=", 1)
-        key = key.lower()
+        attr = args_map.get(key.lower())
 
-        if key == "platform":
-            Config.platform = val
-        elif key == "mode":
-            Config.mode = val
-        elif key == "projectdir":
-            Config.projectGameDir = val
-        elif key == "bindir":
-            Config.binDir = val
-        elif key == "outdir":
-            Config.outDir = val
-        elif key == "enginedir":
-            Config.engineDir = val
-        else:
+        if not attr:
             print(f"[Build.py] [ParseArgs] Unknown argument: {key}")
             return False
-        
+
+        setattr(Config, attr, val)
+
     return True
+
+
 
 if __name__ == "__main__":
     print("[Build.py] [main] Starting BuildTool")
