@@ -26,20 +26,27 @@ def BuildWinCMake():
 
 def BuildAndroidCMake():
     if Config.ndkDir == "":
-                print("[Build.py] [BuildCMake] [BuildWinCMake] NDK Dir == nullptr")
-                return False
+        print("[Build.py] [BuildCMake] [BuildAndroidCMake] NDK Dir == nullptr")
+        return ""
             
     print(f"[Build.py] [BuildCMake] [BuildAndroidCMake] Building for Android: arm64-v8a, {Config.androidMin}")
            
-    return f' -G "Ninja" -DCMAKE_TOOLCHAIN_FILE="{Config.ndkDir}/build/cmake/android.toolchain.cmake" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM={Config.androidMin}'
+    return (
+        f' -G "MinGW Makefiles"'
+        f' -DCMAKE_MAKE_PROGRAM="{Config.clangBin}/mingw32-make.exe"'
+        f' -DCMAKE_TOOLCHAIN_FILE="{Config.ndkDir}/build/cmake/android.toolchain.cmake"'
+        f' -DANDROID_ABI=arm64-v8a'
+        f' -DANDROID_PLATFORM={Config.androidMin}'
+    )
 
-def BaseArgsCMake(cdir):
-    cmd = f'cmake -S "{cdir}" -B "{Config.outDir}" '
+def BaseArgsCMake(cdir, outDir, binDir):
+    cmd = f'cmake -S "{cdir}" -B "{outDir}" '
     cmd += f'-DCMAKE_BUILD_TYPE={Config.mode} '
-    cmd += f'-DCMAKE_RUNTIME_OUTPUT_DIRECTORY="{Config.binDir}" '
-    cmd += f'-DCMAKE_LIBRARY_OUTPUT_DIRECTORY="{Config.binDir}" '
-    cmd += f'-DCMAKE_ARCHIVE_OUTPUT_DIRECTORY="{Config.binDir}"'
+    cmd += f'-DCMAKE_RUNTIME_OUTPUT_DIRECTORY="{binDir}" '
+    cmd += f'-DCMAKE_LIBRARY_OUTPUT_DIRECTORY="{binDir}" '
+    cmd += f'-DCMAKE_ARCHIVE_OUTPUT_DIRECTORY="{binDir}"'
     return cmd
+
 
 def BuildCMake():
     if not CheckCMake():
@@ -49,22 +56,29 @@ def BuildCMake():
     cdir = Config.projectGameDir if isGame else Config.engineDir
     cdir = cdir.rstrip("\\/").replace("\\", "/")
 
-    print(f"[Build.py] [BuildCMake] Building: root {cdir}, outDir {Config.outDir}, buildType {Config.mode}, isGame {isGame}")
+    subDir = f"{Config.platform}-{Config.mode}"
+    outDir = f"{Config.outDir.rstrip('\\/')}/{subDir}".replace("\\", "/")
+    binDir = f"{Config.binDir.rstrip('\\/')}/{subDir}".replace("\\", "/")
+
+    print(f"[Build.py] [BuildCMake] Building: root {cdir}, outDir {outDir}, buildType {Config.mode}, isGame {isGame}")
     
-    cmd = BaseArgsCMake(cdir)
+    cmd = BaseArgsCMake(cdir, outDir, binDir)
 
     if Config.platform == "Windows":
         cmd += BuildWinCMake()
     elif Config.platform == "Android":
-        cmd += BuildAndroidCMake()
+        androidFlags = BuildAndroidCMake()
+        if not androidFlags:
+            return False
+        cmd += androidFlags
 
     if isGame:
         cmd += f' -DGAME_PROJECT_DIR="{Config.projectGameDir}"'
 
-    if subprocess.run(f'{cmd} && cmake --build "{Config.outDir}"', shell=True).returncode != 0:
+    if subprocess.run(f'{cmd} && cmake --build "{outDir}"', shell=True).returncode != 0:
         return False
     
-    print ("[Build.py] [BuildCMake] CMake finished work...")
+    print("[Build.py] [BuildCMake] CMake finished work...")
     return True
 
 def Build():
